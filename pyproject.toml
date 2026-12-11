@@ -56,7 +56,7 @@ dev = [
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
     "ruff==0.17.6",
-    "sqlite-utils==4.2.2",
+    "sqlite-utils==4.3",
 ]
 
 [project.entry-points.'datasette']
