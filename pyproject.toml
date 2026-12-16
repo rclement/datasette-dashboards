@@ -51,7 +51,7 @@ dev = [
     "datasette-vega==0.7",
     "faker==40.69.0",
     "invoke==3.0.3",
-    "mypy==2.4.1",
+    "mypy==2.5.0",
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
