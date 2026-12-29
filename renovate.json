@@ -7,5 +7,11 @@
   "rangeStrategy": "bump",
   "labels": ["dependencies"],
   "assignees": ["rclement"],
-  "reviewers": ["rclement"]
+  "reviewers": ["rclement"],
+  "packageRules": [
+    {
+      "matchPackageNames": ["faker"],
+      "schedule": ["* 0-3 1 * *"]
+    }
+  ]
 }
