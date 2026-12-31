@@ -121,3 +121,30 @@ async def test_dashboard_chart_misconfigured_chart_type(
     assert response.status_code == 404
     assert "bad-chart" in response.text
     assert "missing required field" in response.text
+
+
+@pytest.mark.asyncio
+async def test_dashboard_chart_multiline_optional_clause(
+    datasette_db: Path, datasette_metadata: dict[str, t.Any]
+) -> None:
+    metadata = copy.deepcopy(datasette_metadata)
+    chart = metadata["plugins"]["datasette-dashboards"]["job-dashboard"]["charts"][
+        "offers-day"
+    ]
+    chart["query"] = (
+        "SELECT * FROM jobs WHERE TRUE [[\n"
+        " AND date >= date(:date_start)\n"
+        "]] [[ AND date <= date(:date_end) ]]"
+    )
+    for selection, expected, omitted in (
+        ("date_start=2021-01-01", "AND date \\u003e= date(:date_start)", ":date_end"),
+        ("date_end=2021-12-31", "AND date \\u003c= date(:date_end)", ":date_start"),
+    ):
+        datasette = Datasette([str(datasette_db)], metadata=copy.deepcopy(metadata))
+        response = await datasette.client.get(
+            f"/-/dashboards/job-dashboard/offers-day?{selection}"
+        )
+        assert response.status_code == 200
+        assert "[[" not in response.text
+        assert expected in response.text
+        assert omitted not in response.text
