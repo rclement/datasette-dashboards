@@ -2,7 +2,7 @@
   "name": "datasette-dashboard",
   "private": true,
   "dependencies": {
-    "vega": "6.4.6",
+    "vega": "6.5.0",
     "vega-embed": "8.0.2",
     "vega-lite": "6.5.0"
   },
