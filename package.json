@@ -4,7 +4,7 @@
   "dependencies": {
     "vega": "6.5.0",
     "vega-embed": "8.0.2",
-    "vega-lite": "6.5.0"
+    "vega-lite": "6.6.0"
   },
   "scripts": {
     "vendor:vega": "cp node_modules/vega/build/vega.min.js datasette_dashboards/static/vega.min.js",
