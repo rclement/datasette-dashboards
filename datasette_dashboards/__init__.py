@@ -14,23 +14,39 @@ if t.TYPE_CHECKING:  # pragma: no cover
 
 sql_opt_pattern = re.compile(r"(?P<opt>\[\[.*?\]\])", re.DOTALL)
 sql_var_pattern = re.compile(r"\:(?P<var>[a-zA-Z0-9_]+)")
+sql_opt_token_pattern = re.compile(
+    r"'(?:''|[^'])*'"
+    r'|"(?:""|[^"])*"'
+    r"|`(?:``|[^`])*`"
+    r"|\[[^\]]*\]"
+    r"|--[^\n]*"
+    r"|/\*.*?\*/"
+    r"|:(?P<var>[a-zA-Z0-9_]+)",
+    re.DOTALL,
+)
+
+
+def _extract_sql_vars(sql: str) -> list[str]:
+    return [
+        var
+        for match in re.finditer(sql_opt_token_pattern, sql)
+        if (var := match.group("var")) is not None
+    ]
 
 
 def replace_opts_in_query(query: str, options: dict[str, str]) -> str:
     to_replace: list[dict[str, str]] = []
     for opt_match in re.finditer(sql_opt_pattern, query):
         opt_group = opt_match.group("opt")
-        var_match = re.search(sql_var_pattern, opt_group)
-        var_group = var_match.group("var") if var_match is not None else ""
-        opt_keep = var_group in options and options[var_group] != ""
+        opt_inner = opt_group.removeprefix("[[").removesuffix("]]")
+        opt_vars = _extract_sql_vars(opt_inner)
+        opt_keep = bool(opt_vars) and all(
+            var in options and options[var] != "" for var in opt_vars
+        )
         to_replace.append(
             {
                 "opt": opt_group,
-                "replacement": (
-                    opt_group.removeprefix("[[").removesuffix("]]")
-                    if opt_keep
-                    else ""
-                ),
+                "replacement": opt_inner if opt_keep else "",
             }
         )
 

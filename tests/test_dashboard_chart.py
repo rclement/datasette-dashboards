@@ -148,3 +148,74 @@ async def test_dashboard_chart_multiline_optional_clause(
         assert "[[" not in response.text
         assert expected in response.text
         assert omitted not in response.text
+
+
+@pytest.mark.asyncio
+async def test_dashboard_chart_optional_clause_with_colon_in_literal(
+    datasette_db: Path, datasette_metadata: dict[str, t.Any]
+) -> None:
+    metadata = copy.deepcopy(datasette_metadata)
+    chart = metadata["plugins"]["datasette-dashboards"]["job-dashboard"]["charts"][
+        "offers-day"
+    ]
+    chart["query"] = (
+        "SELECT count(*) AS count FROM offers_view "
+        "WHERE TRUE [[ AND '12:00' = '12:00' AND date >= date(:date_start) ]]"
+    )
+
+    datasette = Datasette([str(datasette_db)], metadata=copy.deepcopy(metadata))
+    response = await datasette.client.get(
+        "/-/dashboards/job-dashboard/offers-day?date_start=2021-01-01"
+    )
+    assert response.status_code == 200
+    assert "[[" not in response.text
+    assert "AND \\u002712:00\\u0027 = \\u002712:00\\u0027 AND date \\u003e= date(:date_start)" in response.text
+
+    datasette_empty = Datasette([str(datasette_db)], metadata=copy.deepcopy(metadata))
+    response_empty = await datasette_empty.client.get(
+        "/-/dashboards/job-dashboard/offers-day"
+    )
+    assert response_empty.status_code == 200
+    assert "[[" not in response_empty.text
+    assert ":date_start" not in response_empty.text
+    assert "12:00" not in response_empty.text
+
+
+def test_replace_opts_in_query_ignores_colons_in_literals_identifiers_and_comments() -> None:
+    from datasette_dashboards import replace_opts_in_query
+
+    assert (
+        replace_opts_in_query(
+            "SELECT * FROM events WHERE TRUE [[ AND t = '12:00' AND category = :category ]]",
+            {"category": "A"},
+        )
+        == "SELECT * FROM events WHERE TRUE  AND t = '12:00' AND category = :category "
+    )
+    assert (
+        replace_opts_in_query(
+            "SELECT * FROM events WHERE TRUE [[ AND t = 'it''s 12:00' AND category = :category ]]",
+            {"category": "A"},
+        )
+        == "SELECT * FROM events WHERE TRUE  AND t = 'it''s 12:00' AND category = :category "
+    )
+    assert (
+        replace_opts_in_query(
+            'SELECT * FROM events WHERE TRUE [[ AND "col:1" = [col:2] AND category = :category ]]',
+            {"category": "A"},
+        )
+        == 'SELECT * FROM events WHERE TRUE  AND "col:1" = [col:2] AND category = :category '
+    )
+    assert (
+        replace_opts_in_query(
+            "SELECT * FROM events WHERE TRUE [[ /* :ignored */ -- :also_ignored\n AND category = :category ]]",
+            {"category": "A"},
+        )
+        == "SELECT * FROM events WHERE TRUE  /* :ignored */ -- :also_ignored\n AND category = :category "
+    )
+    assert (
+        replace_opts_in_query(
+            "SELECT * FROM events WHERE TRUE [[ AND t = '12:00' ]]",
+            {"00": "should-not-match"},
+        )
+        == "SELECT * FROM events WHERE TRUE "
+    )
